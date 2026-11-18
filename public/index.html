@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LLM Reverse Proxy — Dashboard</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>LLM Proxy</h1>
+      <span id="mode-badge" class="mode-badge">…</span>
+    </div>
+    <div id="header-stats" class="stats"></div>
+    <div class="actions">
+      <select id="refresh-interval" title="Refresh interval">
+        <option value="1000">1s</option>
+        <option value="2000" selected>2s</option>
+        <option value="5000">5s</option>
+        <option value="0">paused</option>
+      </select>
+      <button id="btn-force-check" class="btn">Force health check</button>
+      <button id="btn-reload-config" class="btn">Reload config</button>
+    </div>
+  </header>
+
+  <div id="conn-lost" class="conn-lost">Lost connection to the proxy — retrying…</div>
+
+  <main>
+    <section class="card graph-card">
+      <div class="card-header">
+        <h2>Live traffic</h2>
+        <label class="toggle"><input type="checkbox" id="show-recent"> show recent (≤30s)</label>
+        <div class="legend">
+          <span><i class="legend-line"></i> active request</span>
+          <span><i class="legend-line ghost"></i> recent</span>
+          <span><i class="legend-dot ok"></i> healthy</span>
+          <span><i class="legend-dot err"></i> unhealthy</span>
+        </div>
+      </div>
+      <div id="graph-wrap" class="graph-wrap">
+        <svg id="graph"></svg>
+      </div>
+    </section>
+
+    <section class="card endpoints-card">
+      <h2>Endpoints</h2>
+      <div id="endpoints" class="tiles"></div>
+    </section>
+
+    <section class="card users-card">
+      <h2>Users</h2>
+      <div id="users" class="tiles"></div>
+    </section>
+
+    <section class="card requests-card">
+      <div class="card-header">
+        <h2>Requests</h2>
+        <div class="tabs">
+          <button class="tab active" data-tab="active">Active</button>
+          <button class="tab" data-tab="history">Recent</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table id="table-active">
+          <thead>
+            <tr><th>User</th><th>Model</th><th>Endpoint</th><th>Mode</th><th>Started</th><th>Duration</th></tr>
+          </thead>
+          <tbody id="active-tbody"></tbody>
+        </table>
+        <table id="table-history" class="hidden">
+          <thead>
+            <tr><th>Time</th><th>User</th><th>Model</th><th>Endpoint</th><th>Status</th><th>Duration</th></tr>
+          </thead>
+          <tbody id="history-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer id="footer-info" class="footer"></footer>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="dashboard.js"></script>
+</body>
+</html>

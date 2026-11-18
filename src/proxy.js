@@ -4,6 +4,7 @@ const axios = require('axios');
 const modelsAggregator = require('./models');
 const healthChecker = require('./health');
 const config = require('./config');
+const tracker = require('./tracker');
 const logger = require('./utils/logger');
 
 class Proxy {
@@ -13,6 +14,7 @@ class Proxy {
 
   async proxyChatCompletions(req, res) {
     let endpoint;
+    let trackedRequestId = null;
     try {
       let modelName = config.singleModelName;
       let body = null;
@@ -21,6 +23,7 @@ class Proxy {
         try {
           body = JSON.parse(req.body.toString());
         } catch (e) {
+          tracker.recordRejected({ ip: req.ip, model: null, reason: 'invalid-json' });
           res.status(400).json({ error: 'Invalid JSON in request body' });
           return;
         }
@@ -28,6 +31,7 @@ class Proxy {
         modelName = body.model;
 
         if (!modelName) {
+          tracker.recordRejected({ ip: req.ip, model: null, reason: 'missing-model' });
           res.status(400).json({ error: 'Missing "model" field in request body' });
           return;
         }
@@ -36,13 +40,15 @@ class Proxy {
       endpoint = await this.findEndpointForModel(modelName);
       if (!endpoint) {
         if (config.mode === 'single-model') {
+          tracker.recordRejected({ ip: req.ip, model: modelName, reason: 'no-healthy-endpoints' });
           res.status(503).json({ error: 'No healthy endpoints available' });
           return;
         }
 
         const allModels = await modelsAggregator.getAllModels(false);
         const availableModels = allModels.data.map(m => m.id || m.name).join(', ');
-        
+
+        tracker.recordRejected({ ip: req.ip, model: modelName, reason: 'model-not-found' });
         res.status(404).json({ 
           error: `Model "${modelName}" not found on any healthy endpoint`,
           available_models: availableModels
@@ -51,6 +57,13 @@ class Proxy {
       }
 
       modelsAggregator.incrementConnection(endpoint);
+
+      trackedRequestId = tracker.startRequest({
+        ip: req.ip,
+        model: modelName,
+        endpoint: endpoint.name,
+        streaming: !!(body && body.stream)
+      });
 
       logger.info(`Proxying request for model ${modelName} to ${endpoint.name}`, {
         model: modelName,
@@ -98,6 +111,9 @@ class Proxy {
           logger.info('Upstream response ended', { totalChunks: dataCount });
           settled = true;
           modelsAggregator.decrementConnection(endpoint);
+          if (trackedRequestId !== null) {
+            tracker.endRequest(trackedRequestId, 'completed');
+          }
           if (!res.writableEnded) {
             res.end();
           }
@@ -111,6 +127,9 @@ class Proxy {
         });
         settled = true;
         modelsAggregator.decrementConnection(endpoint);
+        if (trackedRequestId !== null) {
+          tracker.endRequest(trackedRequestId, 'error');
+        }
         if (!res.headersSent) {
           res.status(502).json({ error: 'Bad gateway: Failed to reach endpoint' });
         }
@@ -129,6 +148,9 @@ class Proxy {
           });
           proxyReq.destroy();
           modelsAggregator.decrementConnection(endpoint);
+          if (trackedRequestId !== null) {
+            tracker.endRequest(trackedRequestId, 'aborted');
+          }
         }
       };
 
@@ -149,6 +171,9 @@ class Proxy {
       logger.error('Error in proxy chat completions', { error: error.message });
       if (!res.headersSent) {
         res.status(500).json({ error: 'Internal server error' });
+      }
+      if (trackedRequestId !== null) {
+        tracker.endRequest(trackedRequestId, 'error');
       }
       if (endpoint) {
         modelsAggregator.decrementConnection(endpoint);

@@ -13,6 +13,7 @@ A simple reverse proxy manager for local LLM endpoints that aggregates models fr
 - **Streaming Support**: Handles streaming responses from endpoints to clients
 - **Health Checking**: Monitors endpoint availability and auto-failover with custom health check paths per endpoint
 - **Force Health Checks**: Manually trigger health checks on all endpoints via API
+- **Live Dashboard**: Built-in web UI showing endpoints (with their models), connected users and live user → endpoint request traffic
 - **Configuration**: Simple YAML-based endpoint configuration
 - **Config Reload**: Reload configuration without restarting the server via API
 
@@ -72,6 +73,17 @@ Start the server:
 npm start
 ```
 
+## Dashboard
+
+A built-in web dashboard is served by the proxy itself at `http://localhost:<port>/` (no build step, no extra dependencies). It shows:
+
+- **Live traffic graph** — users (client IPs) on the left, endpoints on the right, with an animated edge for every active request labelled by model name. Hover a node to highlight its edges; enable "show recent" to also draw faded edges for requests finished within the last 30 seconds (rejected requests end in a ✕)
+- **Endpoints** — health status, address, active connections and the models each endpoint provides
+- **Users** — clients that have talked to the proxy, tracked by IP (the proxy has no authentication), with open sockets, request counts and the models they used. A user counts as "online" when seen within the last 60 seconds
+- **Requests** — active requests with live durations (stream/buffered) and a recent history including rejected requests (`model not found`, `invalid JSON`, aborted, error, ...)
+
+The dashboard polls `GET /api/dashboard` (interval selectable in the header) and offers **Force health check** and **Reload config** buttons that call the existing API endpoints.
+
 ## API Endpoints
 
 ### GET /v1/models
@@ -105,6 +117,39 @@ Request format:
     { "role": "user", "content": "Hello!" }
   ],
   "stream": true
+}
+```
+
+### GET /api/dashboard
+
+Returns all data for the web dashboard: endpoints (with the models they provide), users seen by the proxy, active connections and recent request history.
+
+Response format (abbreviated):
+```json
+{
+  "mode": "model-lookup",
+  "modelCount": 2,
+  "endpoints": [
+    {
+      "name": "server1",
+      "address": "127.0.0.1",
+      "port": 8001,
+      "healthy": true,
+      "activeConnections": 1,
+      "models": ["model-a", "model-b"]
+    }
+  ],
+  "tracker": {
+    "users": [
+      { "ip": "192.168.0.5", "online": true, "openSockets": 2, "totalRequests": 14, "activeRequests": 1, "modelsUsed": ["model-a"] }
+    ],
+    "activeConnections": [
+      { "id": 1, "userIp": "192.168.0.5", "model": "model-a", "endpoint": "server1", "streaming": true, "durationMs": 630 }
+    ],
+    "history": [
+      { "id": 1, "userIp": "192.168.0.5", "model": "model-a", "endpoint": "server1", "status": "completed", "durationMs": 1530 }
+    ]
+  }
 }
 ```
 

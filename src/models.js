@@ -100,6 +100,25 @@ class ModelsAggregator {
     return this.cache;
   }
 
+  /**
+   * Returns a map of endpoint name -> array of model ids that the endpoint
+   * provides, based on the latest model discovery run.
+   */
+  getEndpointModels() {
+    const endpointModels = {};
+    for (const [modelId, endpoints] of this.modelToEndpointMap.entries()) {
+      for (const endpoint of endpoints) {
+        if (!endpointModels[endpoint.name]) {
+          endpointModels[endpoint.name] = [];
+        }
+        if (!endpointModels[endpoint.name].includes(modelId)) {
+          endpointModels[endpoint.name].push(modelId);
+        }
+      }
+    }
+    return endpointModels;
+  }
+
   incrementConnection(endpoint) {
     const weight = endpoint.weight || 1;
     const current = this.activeConnections.get(endpoint.name) || 0;
