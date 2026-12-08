@@ -130,20 +130,27 @@ app.get('/health', (req, res) => {
 });
 
 app.post('/health/force-check', async (req, res) => {
-  await healthChecker.checkAll();
-  modelsAggregator.clearCache();
-  const models = await modelsAggregator.getAllModels(true);
-  const healthStatus = healthChecker.getStatus();
-  const healthyCount = Object.values(healthStatus).filter(s => s.healthy).length;
-  const connectionStats = modelsAggregator.getConnectionStats();
-  
-  res.json({
-    status: healthyCount > 0 ? 'healthy' : 'unhealthy',
-    endpoints: healthStatus,
-    healthy_endpoints: healthyCount,
-    total_endpoints: Object.keys(healthStatus).length,
-    active_connections: connectionStats
-  });
+  try {
+    await healthChecker.checkAll();
+    modelsAggregator.clearCache();
+    await modelsAggregator.getAllModels(true);
+    const healthStatus = healthChecker.getStatus();
+    const healthyCount = Object.values(healthStatus).filter(s => s.healthy).length;
+    const connectionStats = modelsAggregator.getConnectionStats();
+
+    res.json({
+      status: healthyCount > 0 ? 'healthy' : 'unhealthy',
+      endpoints: healthStatus,
+      healthy_endpoints: healthyCount,
+      total_endpoints: Object.keys(healthStatus).length,
+      active_connections: connectionStats
+    });
+  } catch (error) {
+    logger.error('Error during forced health check', { error: error.message });
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Failed to perform forced health check' });
+    }
+  }
 });
 
 app.post('/config/reload', async (req, res) => {

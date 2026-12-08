@@ -10,13 +10,25 @@ class HealthChecker {
   }
 
   initializeStatus() {
+    // Drop status for endpoints no longer in the config (e.g. removed or renamed on reload)
+    const currentNames = new Set(config.endpoints.map(endpoint => endpoint.name));
+    for (const name of this.endpointStatus.keys()) {
+      if (!currentNames.has(name)) {
+        logger.debug(`Dropping stale endpoint status: ${name}`, { endpoint: name });
+        this.endpointStatus.delete(name);
+      }
+    }
+
+    // Initialize status for new endpoints, keep existing status for unchanged ones
     config.endpoints.forEach(endpoint => {
-      this.endpointStatus.set(endpoint.name, {
-        healthy: true,
-        lastCheck: null,
-        errorCount: 0,
-        lastError: null
-      });
+      if (!this.endpointStatus.has(endpoint.name)) {
+        this.endpointStatus.set(endpoint.name, {
+          healthy: true,
+          lastCheck: null,
+          errorCount: 0,
+          lastError: null
+        });
+      }
     });
   }
 
@@ -34,8 +46,12 @@ class HealthChecker {
   async checkEndpoint(endpoint) {
     const url = this.getEndpointUrl(endpoint);
     const healthCheckPath = endpoint.healthCheckPath || config.healthCheck.path;
-    const status = this.endpointStatus.get(endpoint.name);
-    
+    let status = this.endpointStatus.get(endpoint.name);
+    if (!status) {
+      status = { healthy: true, lastCheck: null, errorCount: 0, lastError: null };
+      this.endpointStatus.set(endpoint.name, status);
+    }
+
     try {
       const response = await axios.get(`${url}${healthCheckPath}`, {
         timeout: config.healthCheck.timeout
@@ -83,9 +99,15 @@ class HealthChecker {
       endpoints: config.endpoints.length 
     });
     
-    this.checkAll();
+    // A failed check pass must never crash the process (e.g. misconfigured
+    // or temporarily unreachable endpoints), so catch rejections here.
+    this.checkAll().catch(error => {
+      logger.warn('Health check pass failed', { error: error.message });
+    });
     this.checkInterval = setInterval(() => {
-      this.checkAll();
+      this.checkAll().catch(error => {
+        logger.warn('Health check pass failed', { error: error.message });
+      });
     }, config.healthCheck.interval);
   }
 

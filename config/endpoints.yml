@@ -1,13 +1,14 @@
 endpoints:
-  - name: LM Studio
-    address: 192.168.0.31
-    port: 1234
-    enabled: true
-  - name: CPP
-    address: 192.168.0.31
-    port: [9001, 9002]
+  - name: Prox
+    address: 192.168.0.13
+    port: [9003, 9004,9005]
     enabled: true
     weight: 1
+  - name: AM5
+    address: 192.168.0.33
+    port: [9001, 9002, 9003]
+    enabled: trueS
+    weight: 10
     healthCheckPath: /health 
 
 healthCheck:

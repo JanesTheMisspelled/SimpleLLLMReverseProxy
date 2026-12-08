@@ -179,11 +179,24 @@ class ModelsAggregator {
     const endpoints = this.modelToEndpointMap.get(modelName);
 
     if (endpoints && endpoints.length > 0) {
-      const endpoint = this.getLeastConnectedEndpoint(endpoints);
-      logger.debug(`Model ${modelName} found at endpoint ${endpoint.name} using cache (${endpoints.length} available)`, {
+      // Only route to mapped endpoints that are currently healthy; pick from
+      // the current endpoint objects so config changes (weight/priority) apply
+      const mappedNames = new Set(endpoints.map(e => e.name));
+      const candidates = healthChecker.getHealthyEndpoints().filter(e => mappedNames.has(e.name));
+
+      if (candidates.length === 0) {
+        logger.debug(`Model ${modelName} is only mapped to unhealthy endpoints, needs rediscovery`, {
+          model: modelName,
+          mappedEndpoints: endpoints.map(e => e.name)
+        });
+        return null;
+      }
+
+      const endpoint = this.getLeastConnectedEndpoint(candidates);
+      logger.debug(`Model ${modelName} found at endpoint ${endpoint.name} using cache (${candidates.length} available)`, {
         model: modelName,
         endpoint: endpoint.name,
-        totalEndpoints: endpoints.length,
+        totalEndpoints: candidates.length,
         activeConnections: this.activeConnections.get(endpoint.name) || 0
       });
       return endpoint;

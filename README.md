@@ -38,6 +38,7 @@ endpoints:
     address: 127.0.0.1
     port: [8002, 8003, 8004]  # Multiple ports - each port is treated as a unique endpoint
     enabled: true
+    weight: 2                  # Optional: positive integer load cost per active request, see Weight & Priority (default 1)
     priority: 10               # Optional: integer, higher wins when endpoints tie on active connections (default 0)
 
 healthCheck:
@@ -60,11 +61,36 @@ server:
 
 **Multiple Ports**: You can specify multiple ports for an endpoint using an array (e.g., `port: [8002, 8003, 8004]`). Each port will be treated as a unique endpoint, with names like `server2-8002`, `server2-8003`, etc.
 
+**Weight & Priority**: Requests are routed to the endpoint with the lowest active-connection count. Each active request adds `weight` (positive integer, default 1) to that count, and when endpoints tie, the higher `priority` wins. A higher weight therefore means the endpoint is considered busier and receives less traffic: `weight: 1` vs `weight: 2` splits traffic roughly 2:1 in favor of the lighter endpoint. The connection counts shown by the dashboard and `/health` are weighted, not raw socket counts.
+
 ### Modes
 
 - **`model-lookup`** (default): The proxy fetches `/v1/models` from each endpoint, aggregates the results, and routes each request to an endpoint that hosts the requested model (least-connected first).
 - **`single-model`**: Skips all model discovery (`/v1/models` is never fetched from endpoints). Every request is routed to the healthy endpoint with the fewest active connections, regardless of the requested model name. Use this when all endpoints run the same model. Optionally set `model:` to have `/v1/models` advertise that name.
 
+## Docker
+
+Build the image:
+
+```bash
+docker build -t simple-llm-reverse-proxy .
+```
+
+Run it (note: endpoint addresses must be reachable from inside the container):
+
+```bash
+docker run -d --name llm-proxy -p 9000:9000 -v "$PWD/config:/app/config:ro" simple-llm-reverse-proxy
+```
+
+Or use Docker Compose (builds the image, mounts `./config` read-only, restarts automatically):
+
+```bash
+docker compose up -d --build
+```
+
+The app reads its configuration from `config/endpoints.yml`, which is mounted read-only at `/app/config`. The published port must match `server.port` in that file (default `9000` in the bundled config). You can also override the port with the `PORT` environment variable (e.g. in `.env` next to `docker-compose.yml`, then `docker compose up -d`), which the app uses instead of the config file. `HEALTH_CHECK_INTERVAL` overrides the health check interval (ms) the same way.
+
+**Container networking**: `127.0.0.1` inside the container refers to the container itself, not the host. Point endpoints at LAN addresses (e.g. `192.168.0.13`) or at `host.docker.internal` (compose sets this up automatically) to reach services on the host. The container also needs network access to your LLM endpoints.
 ## Usage
 
 Start the server:

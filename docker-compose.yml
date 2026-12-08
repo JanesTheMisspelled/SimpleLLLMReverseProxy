@@ -1,0 +1,25 @@
+services:
+  llm-proxy:
+    build: .
+    image: simple-llm-reverse-proxy
+    container_name: simple-llm-reverse-proxy
+    restart: unless-stopped
+    ports:
+      # Publish the app's port. Defaults to 9000 (matches config/endpoints.yml).
+      # Set PORT in .env (or the shell) to change it; the same value is passed to the app.
+      - "${PORT:-9000}:${PORT:-9000}"
+    environment:
+      # Empty string means "use the port from config/endpoints.yml".
+      # Set PORT in .env to override it; the app validates and falls back to the config on error.
+      - PORT=${PORT:-}
+      # Optional: override the health check interval (ms), e.g. HEALTH_CHECK_INTERVAL=30000
+      - HEALTH_CHECK_INTERVAL=${HEALTH_CHECK_INTERVAL:-}
+    volumes:
+      # Mount your endpoint configuration read-only. Change addresses/ports there.
+      # NOTE: addresses like 127.0.0.1 inside the container point at the container itself,
+      # not the host. Use your LAN addresses or host.docker.internal instead.
+      - ./config:/app/config:ro
+    extra_hosts:
+      # Lets the container reach the host via host.docker.internal (Linux needs this,
+      # Docker Desktop provides it by default)
+      - "host.docker.internal:host-gateway"
