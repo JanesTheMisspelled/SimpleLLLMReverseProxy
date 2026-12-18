@@ -35,6 +35,15 @@ class Proxy {
           res.status(400).json({ error: 'Missing "model" field in request body' });
           return;
         }
+      } else {
+        // Single-model mode forwards the raw body untouched. Parse it
+        // best-effort only so the tracker can record whether it streams;
+        // a parse failure is ignored and upstream decides on malformed bodies.
+        try {
+          body = JSON.parse(req.body.toString());
+        } catch (e) {
+          // body stays null; streaming is recorded as false
+        }
       }
 
       endpoint = await this.findEndpointForModel(modelName);
