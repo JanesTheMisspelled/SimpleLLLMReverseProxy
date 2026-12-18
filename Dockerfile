@@ -23,7 +23,7 @@ USER node
 
 # Default port matches the port in config/endpoints.yml.
 # Override with the PORT environment variable if you change it.
-EXPOSE 9000
+EXPOSE 9931
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD wget -qO- "http://127.0.0.1:${PORT:-9931}/health" > /dev/null 2>&1 || exit 1

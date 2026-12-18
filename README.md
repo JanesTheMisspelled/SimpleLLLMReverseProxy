@@ -79,7 +79,7 @@ docker build -t simple-llm-reverse-proxy .
 Run it (note: endpoint addresses must be reachable from inside the container):
 
 ```bash
-docker run -d --name llm-proxy -p 9000:9000 -v "$PWD/config:/app/config:ro" simple-llm-reverse-proxy
+docker run -d --name llm-proxy -p 9931:9931 -v "$PWD/config:/app/config:ro" simple-llm-reverse-proxy
 ```
 
 Or use Docker Compose (builds the image, mounts `./config` read-only, restarts automatically):
@@ -88,7 +88,7 @@ Or use Docker Compose (builds the image, mounts `./config` read-only, restarts a
 docker compose up -d --build
 ```
 
-The app reads its configuration from `config/endpoints.yml`, which is mounted read-only at `/app/config`. The published port must match `server.port` in that file (default `9000` in the bundled config). You can also override the port with the `PORT` environment variable (e.g. in `.env` next to `docker-compose.yml`, then `docker compose up -d`), which the app uses instead of the config file. `HEALTH_CHECK_INTERVAL` overrides the health check interval (ms) the same way.
+The app reads its configuration from `config/endpoints.yml`, which is mounted read-only at `/app/config`. The published port must match `server.port` in that file (default `9931` in the bundled config). You can also override the port with the `PORT` environment variable (e.g. in `.env` next to `docker-compose.yml`, then `docker compose up -d`), which the app uses instead of the config file. `HEALTH_CHECK_INTERVAL` overrides the health check interval (ms) the same way.
 
 **Container networking**: `127.0.0.1` inside the container refers to the container itself, not the host. Point endpoints at LAN addresses (e.g. `192.168.0.13`) or at `host.docker.internal` (compose sets this up automatically) to reach services on the host. The container also needs network access to your LLM endpoints.
 ## Usage
