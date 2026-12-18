@@ -1,14 +1,15 @@
 endpoints:
   - name: Prox
     address: 192.168.0.13
-    port: [9003, 9004,9005]
+    port: [9001]
     enabled: true
     weight: 1
   - name: AM5
     address: 192.168.0.33
-    port: [9001, 9002, 9003]
-    enabled: trueS
-    weight: 10
+    port: [9001]
+    enabled: true
+    weight: 1
+    priority: 10
     healthCheckPath: /health 
 
 healthCheck:
@@ -22,4 +23,4 @@ cache:
   ttlMultiplier: 4
 
 server:
-  port: 9000
+  port: 9931

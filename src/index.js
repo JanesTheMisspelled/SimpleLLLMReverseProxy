@@ -33,7 +33,7 @@ app.get('/dashboard', (req, res) => {
   res.redirect('/');
 });
 
-app.get('/v1/models', async (req, res) => {
+app.get(['/v1/models', '/models'], async (req, res) => {
   try {
     const models = await modelsAggregator.getAllModels(false);
     res.json(models);

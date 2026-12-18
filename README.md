@@ -114,7 +114,7 @@ The dashboard polls `GET /api/dashboard` (interval selectable in the header) and
 
 ### GET /v1/models
 
-Returns a list of all available models from healthy endpoints.
+Returns a list of all available models from healthy endpoints. Also available at `/models` (alias, identical response).
 
 Response format:
 ```json

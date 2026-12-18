@@ -5,9 +5,9 @@ services:
     container_name: simple-llm-reverse-proxy
     restart: unless-stopped
     ports:
-      # Publish the app's port. Defaults to 9000 (matches config/endpoints.yml).
+      # Publish the app's port. Defaults to 9931 (matches config/endpoints.yml).
       # Set PORT in .env (or the shell) to change it; the same value is passed to the app.
-      - "${PORT:-9000}:${PORT:-9000}"
+      - "${PORT:-9931}:${PORT:-9931}"
     environment:
       # Empty string means "use the port from config/endpoints.yml".
       # Set PORT in .env to override it; the app validates and falls back to the config on error.
